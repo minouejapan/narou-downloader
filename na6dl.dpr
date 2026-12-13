@@ -8,6 +8,7 @@
     SHParser:https://github.com/minouejapan/SimpleHTMLParser
     TRegExpr:https://github.com/andgineer/TRegExpr
 
+    ver5.97 2026/12/13  本文を取得出来なかった場合は再度ダウンロードしてダメであればエラー処理を行うようにした
     ver5.96 2026/09/20  指定したURLが無効でもテキストファイルを出力していた不具合を修正した
     ver5.95 2026/09/19  大見出しをデコードしていなかった不具合を修正した
     ver5.94 2026/09/15  本文中に<>で囲まれた語句を不要なHTMLタグとして削除していた不具合を修正した
@@ -107,7 +108,7 @@ type
   end;
 
 const
-  VERSION = 'na6dl ver5.95 2026/9/19 INOUE, masahiro';
+  VERSION = 'na6dl ver5.97 2026/12/13 INOUE, masahiro';
 // 改行コード
 {$IFDEF LINUX}
   CRLF = #10;
@@ -128,6 +129,7 @@ const
 {$IFDEF MSWIN}
   // ユーザメッセージID
   WM_DLINFO  = WM_USER + 30;
+  WM_DLERROR = WM_USER + 31;
 {$ENDIF}
   // 中断判定日数
   INTRPTN = 60; // 日
@@ -421,7 +423,7 @@ function NarouDL(URLAddr: string): Boolean;
 var
   res, aurl, txt, title, author, st, sendstr: string;
   stat: TNvStat;
-  i: integer;
+  i, rn: integer;
   Parser: TSHParser;
   r: TRegExpr;
   isShort: boolean;
@@ -432,6 +434,8 @@ var
   CDS: TCopyDataStruct;
   conhdl: THandle;
 {$ENDIF}
+label
+  Retry;
 begin
   Result := False;
   res := GetHTML(URLAddr, CookieName, CookieData);
@@ -543,6 +547,8 @@ begin
   begin
     Write(#13'各話を取得中 [' + Format('%3d', [i]) + '/' + Format('%3d', [stat.TotalPg]) +']');
     aurl := URLAddr + IntToStr(i) + '/';
+    rn := 0;
+Retry:
     res := GetHTML(aurl, CookieName, CookieData);
     r := TRegExpr.Create;
     try
@@ -554,9 +560,24 @@ begin
       r.Free;
     end;
     txt := GetBody(res); // 本文を取得する
+    // 本文を取得出来なかった場合は再度ダウンロードを試みてダメな場合はエラー処理を行う
     if txt = '' then
-      Exit;
-    TextBuff.Add(txt);
+    begin
+      Inc(rn);
+      if rn < 3 then
+      begin
+        Sleep(1000);
+        Goto Retry;
+			end else begin
+        SendMessage(hWNd, WM_DLERROR, i - StartN + 1, 0);
+        TextBuff.Add('＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝');
+        TextBuff.Add('＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝');
+        TextBuff.Add('ページNo.' +IntToStr(i - StartN + 1) + ' をダウンロード出来ませんでした');
+        TextBuff.Add('＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝');
+        TextBuff.Add('＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝');
+      end;
+		end;
+		TextBuff.Add(txt);
 {$IFDEF MSWIN}
     if hWnd <> 0 then
       SendMessage(hWnd, WM_DLINFO, i - StartN + 1, 1);
