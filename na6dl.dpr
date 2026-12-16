@@ -8,6 +8,7 @@
     SHParser:https://github.com/minouejapan/SimpleHTMLParser
     TRegExpr:https://github.com/andgineer/TRegExpr
 
+    ver5.98 2026/12/16  本文を取得出来なかった場合の判定方法を修正した
     ver5.97 2026/12/13  本文を取得出来なかった場合は再度ダウンロードしてダメであればエラー処理を行うようにした
     ver5.96 2026/09/20  指定したURLが無効でもテキストファイルを出力していた不具合を修正した
     ver5.95 2026/09/19  大見出しをデコードしていなかった不具合を修正した
@@ -108,7 +109,7 @@ type
   end;
 
 const
-  VERSION = 'na6dl ver5.97 2026/12/13 INOUE, masahiro';
+  VERSION = 'na6dl ver5.98 2026/12/16 INOUE, masahiro';
 // 改行コード
 {$IFDEF LINUX}
   CRLF = #10;
@@ -367,6 +368,8 @@ function GetBody(HTMLSrc: string): string;
 var
   Parser: TSHParser;
   txt, res, chap: string;
+label
+  Quit;
 begin
   txt := '';
   chap := GetChapTitle(HTMLSrc);
@@ -387,9 +390,12 @@ begin
     Parser.OnAfterGetText  := @AfterDecord;
 
     res := Parser.Find('h1', 'class', 'p-novel__title p-novel__title--rensai');
+    // 各話タイトルを取得出来なかった場合はResult = ''の状態で返す
     if res <> '' then
-      txt := txt + '［＃中見出し］' + res + '［＃中見出し終わり］'+ CRLF;
-    // 前書き
+      txt := txt + '［＃中見出し］' + res + '［＃中見出し終わり］'+ CRLF
+    else
+      Goto Quit;
+		// 前書き
     res := Parser.Find('div', 'class', 'js-novel-text p-novel__text p-novel__text--preface');
     if res <> '' then
     begin
@@ -413,6 +419,7 @@ begin
     // ページ終わり
     txt := txt + '［＃改ページ］';
     Result := txt;
+Quit:
   finally
     Parser.Free;
   end;
@@ -576,8 +583,8 @@ Retry:
         TextBuff.Add('＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝');
         TextBuff.Add('＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝');
       end;
-		end;
-		TextBuff.Add(txt);
+		end else
+		  TextBuff.Add(txt);
 {$IFDEF MSWIN}
     if hWnd <> 0 then
       SendMessage(hWnd, WM_DLINFO, i - StartN + 1, 1);
