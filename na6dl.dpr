@@ -8,6 +8,7 @@
     SHParser:https://github.com/minouejapan/SimpleHTMLParser
     TRegExpr:https://github.com/andgineer/TRegExpr
 
+    ver5.99 2026/12/31  短編作品の一部がダウンロード出来なかった不具合を修正した
     ver5.98 2026/12/16  本文を取得出来なかった場合の判定方法を修正した
     ver5.97 2026/12/13  本文を取得出来なかった場合は再度ダウンロードしてダメであればエラー処理を行うようにした
     ver5.96 2026/09/20  指定したURLが無効でもテキストファイルを出力していた不具合を修正した
@@ -109,7 +110,7 @@ type
   end;
 
 const
-  VERSION = 'na6dl ver5.98 2026/12/16 INOUE, masahiro';
+  VERSION = 'na6dl ver5.99 2026/12/31 INOUE, masahiro';
 // 改行コード
 {$IFDEF LINUX}
   CRLF = #10;
@@ -391,6 +392,8 @@ begin
 
     res := Parser.Find('h1', 'class', 'p-novel__title p-novel__title--rensai');
     // 各話タイトルを取得出来なかった場合はResult = ''の状態で返す
+    if res = '' then
+      res := Parser.Find('h1', 'class', 'p-novel__title');
     if res <> '' then
       txt := txt + '［＃中見出し］' + res + '［＃中見出し終わり］'+ CRLF
     else
@@ -490,8 +493,7 @@ begin
       txt := ReplaceRegExpr('(<br />|<br>)', txt, CRLF);
       txt := AozoraDecord(txt);
       TextBuff.Add('［＃ここから罫囲み］' + CRLF + txt + CRLF + '［＃ここで罫囲み終わり］' + CRLF + '［＃改ページ］')
-		end else
-      TextBuff.Add('［＃改ページ］');
+		end; // else TextBuff.Add('［＃改ページ］');
     LogFile.Add(NVURL + URLAddr);
     LogFile.Add(NVTITLE + title);
     LogFile.Add(NVAUTH + author);
@@ -536,12 +538,12 @@ begin
       r.InputString := res;
       r.Expression  := '<article class="p-novel">.*?</article>';
       if r.Exec then
-        res := r.Match[0];
+        res := GetBody(r.Match[0]);
     finally
       r.Free;
     end;
-    TextBuff.Add('［＃中見出し］' + title + '［＃中見出し終わり］');
-    TextBuff.Add(GetBody(res));
+    //TextBuff.Add('［＃中見出し］' + title + '［＃中見出し終わり］');
+    TextBuff.Add(res);
     Writeln('短編のエピソードを取得しました.');
     Result := True;
     Exit;
